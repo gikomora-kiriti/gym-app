@@ -1,5 +1,5 @@
 // Offline support: keep the app shell on the phone. GitHub API calls and video links always go to the network.
-const CACHE = "gym-shell-v1";
+const CACHE = "gym-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
