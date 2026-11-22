@@ -689,8 +689,9 @@ select.field-plain { appearance: auto; }
       lsSet("gym:plan", p);
       if (changed) {
         const first = !PLAN;
+        const wasDefault = !first && state.view === defaultView();
         applyPlan(p);
-        if (first || (!isSession(state.view) && ["rest", "gear", "guide", "sync"].indexOf(state.view) === -1)) state.view = defaultView();
+        if (first || wasDefault || (!isSession(state.view) && ["rest", "body", "notes", "gear", "guide", "sync"].indexOf(state.view) === -1)) state.view = defaultView();
         loadWorking();
         render();
         if (!first && showPlanToast) toast("Your plan was updated.");
@@ -823,7 +824,7 @@ select.field-plain { appearance: auto; }
   function renderTabs() {
     const items = !PLAN ? [{ k: "sync", small: "GitHub", label: "Connect" }] :
       ORDER.map((k) => ({ k: k, small: SESSIONS[k].short, label: SESSIONS[k].name }))
-      .concat([{ k: "rest", small: "Mon Wed Fri", label: "Rest day" }, { k: "body", small: "Weigh-in", label: "Body" }, { k: "notes", small: "For Claude", label: "Notes" }, { k: "gear", small: "Your gym", label: "Equipment" }, { k: "guide", small: "How to", label: "Guide" }, { k: "sync", small: "GitHub", label: "Sync" }]);
+      .concat([{ k: "rest", small: (PLAN.rest && PLAN.rest.label) || "Rest", label: "Rest day" }, { k: "body", small: "Weigh-in", label: "Body" }, { k: "notes", small: "For Claude", label: "Notes" }, { k: "gear", small: "Your gym", label: "Equipment" }, { k: "guide", small: "How to", label: "Guide" }, { k: "sync", small: "GitHub", label: "Sync" }]);
     $("tabs").innerHTML = items.map((t) =>
       '<button type="button" class="tab s-' + t.k + '" data-view="' + t.k + '" aria-current="' + (state.view === t.k) + '">' +
       "<small>" + t.small + "</small><span>" + t.label + "</span></button>"
@@ -986,11 +987,17 @@ select.field-plain { appearance: auto; }
   function renderRest() {
     const wk = weekFor(todayISO);
     const next = nextSessionFrom(todayISO);
+    const rest = PLAN.rest || {};
+    const isBonus = rest.bonus && rest.bonusDay === today.getDay();
+    const bonusCard = rest.bonus ? '<section class="card finisher"><span class="label">' + (isBonus ? "Today" : "Bonus day") + "</span><h2>" + esc(rest.bonus.title) + '</h2><ul class="steps">' +
+      rest.bonus.items.map((t) => "<li>" + esc(t) + "</li>").join("") + "</ul></section>" : "";
     let h = banner();
-    h += '<section class="hero"><p class="eyebrow">Monday · Wednesday · Friday</p><h1>Rest day</h1><p class="meta">No gym. Move a little, recover a lot.</p></section>';
+    h += '<section class="hero"><p class="eyebrow">' + esc(rest.text || "Rest days") + "</p><h1>" + (isBonus ? "Bonus day" : "Rest day") + '</h1><p class="meta">No lifting. Move a little, recover a lot.</p></section>';
+    if (isBonus) h += bonusCard;
     h += '<section class="card"><div class="card-body" style="padding-top:14px"><span class="label">Step target · week ' + wk + '</span><span class="big">' + WEEKS[wk - 1].steps.toLocaleString("en-GB") + '</span><p class="meta">steps a day on average. Check your phone\'s health app.</p></div></section>';
     h += '<section class="card"><div class="card-body" style="padding-top:14px"><h2>30 min walk</h2><p>Daytime is best: the daylight also helps you sleep. It can be split into 3 × 10 min writing breaks.</p><p>Tip: after every ~50 min of writing, walk for 5–10 min.</p></div></section>';
     h += '<details class="card"><summary>Optional core at home · 10 min</summary><div class="card-body"><p>2 rounds:</p><ul><li>Dead bug × 10 per side</li><li>Side plank × 30 s per side</li><li>Plank × 40 s</li></ul><p>Then stretch hip flexors, hamstrings and chest.</p></div></details>';
+    if (!isBonus) h += bonusCard;
     if (next) h += '<button type="button" class="btn primary" data-view="' + next.k + '">Next session: ' + fmtDate(next.date) + " · " + SESSIONS[next.k].name + "</button>";
     main.innerHTML = h;
   }
