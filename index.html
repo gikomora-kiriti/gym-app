@@ -1,0 +1,1245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eceeec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1214" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex">
+<title>Gym</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; font-display: swap; src: url("fonts/BarlowCondensed-500.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("fonts/BarlowCondensed-600.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/BarlowCondensed-700.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400 600; font-display: swap; src: url("fonts/Inter-var.woff2") format("woff2"); }
+html { -webkit-text-size-adjust: 100%; }
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+.sync-msg { margin: 0; font-size: 13.5px; }
+.sync-msg[data-k="err"] { color: var(--upper-b); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+
+/* Layout: one phone-width column; sticky session tabs on top, rest timer docked at the bottom. Session colours follow competition plate colours. */
+:root {
+  --bg: #eceeec;
+  --surface: #ffffff;
+  --surface-2: #f4f5f3;
+  --ink: #15181b;
+  --muted: #59626a;
+  --line: #d5d9d8;
+  --on-accent: #ffffff;
+  --upper-a: #2356b5;
+  --lower-a: #946500;
+  --upper-b: #b3302d;
+  --lower-b: #2a7741;
+  --rest: #5a6670;
+  --guide: #15181b;
+  --good: #2a7741;
+  --warn: #8f6200;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 12px;
+  --accent: var(--guide);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1214; --surface: #181c1f; --surface-2: #1f2428; --ink: #e7eaed; --muted: #98a2ab; --line: #2b3237;
+    --on-accent: #0f1214;
+    --upper-a: #7ea8ff; --lower-a: #efc14f; --upper-b: #ff8b80; --lower-b: #6cd292; --rest: #a6b0b9; --guide: #e7eaed;
+    --good: #6cd292; --warn: #efc14f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1214; --surface: #181c1f; --surface-2: #1f2428; --ink: #e7eaed; --muted: #98a2ab; --line: #2b3237;
+  --on-accent: #0f1214;
+  --upper-a: #7ea8ff; --lower-a: #efc14f; --upper-b: #ff8b80; --lower-b: #6cd292; --rest: #a6b0b9; --guide: #e7eaed;
+  --good: #6cd292; --warn: #efc14f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg);
+}
+body.timer-on main { padding-bottom: 120px; }
+
+.wrap {
+  max-width: 600px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+.s-upper-a { --accent: var(--upper-a); }
+.s-lower-a { --accent: var(--lower-a); }
+.s-upper-b { --accent: var(--upper-b); }
+.s-lower-b { --accent: var(--lower-b); }
+.s-rest { --accent: var(--rest); }
+.s-guide { --accent: var(--guide); }
+.s-gear { --accent: var(--guide); }
+.s-sync { --accent: var(--guide); }
+
+/* Header */
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.top-in { display: grid; gap: 8px; padding-block: 10px 8px; }
+.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.brand b {
+  font-family: var(--font-display); font-weight: 700; font-size: 20px;
+  letter-spacing: 0.02em; text-transform: uppercase;
+}
+.brand b span { color: var(--muted); font-weight: 600; }
+.status {
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.status[data-s="saved"]::before { background: var(--good); }
+.status[data-s="saving"]::before { background: var(--warn); }
+.status[data-s="local"]::before, .status[data-s="error"]::before { background: var(--warn); }
+
+.tabs {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+  margin-inline: -4px; padding: 2px 4px 4px;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 0 auto; display: grid; gap: 0; text-align: left;
+  min-height: 44px; padding: 5px 12px 6px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+.tab small {
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.tab span { font-family: var(--font-display); font-weight: 600; font-size: 17px; line-height: 1.1; }
+.tab[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.tab[aria-current="true"] small { color: var(--on-accent); opacity: 0.85; }
+.tab:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* Main */
+main { display: grid; gap: 12px; padding-block: 14px 40px; }
+.banner {
+  font-size: 13.5px; padding: 10px 12px; border-radius: var(--radius);
+  background: var(--surface-2); border: 1px dashed var(--line); color: var(--muted);
+}
+.banner strong { color: var(--ink); }
+
+.hero { display: grid; gap: 6px; padding: 4px 0 6px; }
+.eyebrow {
+  margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent);
+}
+h1 {
+  margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 40px; line-height: 1;
+  text-transform: uppercase; letter-spacing: 0.01em; text-wrap: balance;
+}
+h2 {
+  margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 22px; line-height: 1.15; text-wrap: balance;
+}
+h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.meta { margin: 0; color: var(--muted); font-size: 14px; }
+.target {
+  display: inline-block; justify-self: start; margin-top: 4px;
+  padding: 6px 10px; border-radius: 8px; font-size: 13.5px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+}
+.datefield { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.datefield input {
+  font: inherit; font-size: 16px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 40px;
+}
+
+details.card, .card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+}
+details.card > summary {
+  list-style: none; cursor: pointer; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  font-weight: 600;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::after { content: "+"; font-family: var(--font-display); font-size: 22px; color: var(--muted); line-height: 1; }
+details.card[open] > summary::after { content: "–"; }
+.card-body { padding: 0 14px 14px; display: grid; gap: 8px; font-size: 14px; }
+.card-body ul, .card-body ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.card-body p { margin: 0; }
+
+/* Exercise */
+.ex { padding: 14px; display: grid; gap: 10px; }
+.ex-head { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.ex-no {
+  min-width: 36px; height: 36px; padding: 0 6px; border-radius: 9px; display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 19px;
+  background: var(--accent); color: var(--on-accent); font-variant-numeric: tabular-nums;
+}
+.ex-title { min-width: 0; display: grid; gap: 2px; }
+.ex-title h2 { font-size: 21px; }
+.ex-rx { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-rx b { color: var(--ink); font-weight: 600; }
+.hint { font-size: 13px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 7px 10px; }
+.hint b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hint .up { display: block; color: var(--good); font-weight: 600; margin-top: 2px; }
+.ex-note { font-size: 13px; color: var(--muted); margin: 0; }
+
+.sets { display: grid; gap: 6px; }
+.setrow {
+  display: grid; grid-template-columns: 3.3rem minmax(0, 1fr) auto minmax(0, 1fr) 46px;
+  gap: 8px; align-items: center;
+}
+.setrow.one { grid-template-columns: 3.3rem minmax(0, 1fr) 46px; }
+.setno { font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.x { color: var(--muted); font-size: 14px; }
+.field { position: relative; min-width: 0; }
+.field input {
+  width: 100%; min-height: 46px; padding: 8px 40px 8px 10px;
+  font: inherit; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.field input::placeholder { color: var(--muted); opacity: 0.55; font-weight: 500; }
+.field i {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); pointer-events: none;
+}
+.done {
+  width: 46px; height: 46px; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--line); background: var(--surface); color: var(--muted);
+  font-size: 20px; font-weight: 700; display: grid; place-items: center; padding: 0;
+}
+.setrow.is-done .done { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.setrow.is-done .field input { border-color: var(--accent); }
+
+.cues > summary { font-size: 13.5px; font-weight: 600; color: var(--accent); cursor: pointer; padding: 2px 0; }
+.cues p { margin: 6px 0 0; font-size: 14px; }
+
+.ss-note {
+  margin: 4px 0 -4px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+}
+
+.finisher { padding: 14px; display: grid; gap: 8px; border-left: 4px solid var(--accent); }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 600; min-height: 44px; cursor: pointer; }
+.check input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+.notes { padding: 14px; display: grid; gap: 8px; }
+.notes textarea {
+  width: 100%; min-height: 84px; resize: vertical; font: inherit; font-size: 16px;
+  color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+}
+.label { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  min-height: 46px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+  font: inherit; font-weight: 600; font-size: 15px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+}
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.fineprint { margin: 0; font-size: 12.5px; color: var(--muted); }
+.copybox { width: 100%; min-height: 160px; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+
+/* Rest + guide */
+.big {
+  font-family: var(--font-display); font-weight: 700; font-size: 46px; line-height: 1;
+  font-variant-numeric: tabular-nums; color: var(--accent);
+}
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* Timer */
+.timer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 8;
+  background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.12);
+}
+.timer-in { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding-block: 10px 12px; }
+.t-main { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.t-label { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.t-time { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.t-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.t-bar span { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; }
+.t-btns { display: flex; gap: 6px; }
+.t-btns .btn { min-height: 42px; padding: 8px 12px; }
+.timer.is-over .t-time { color: var(--good); }
+
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 9;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  max-width: calc(100% - 32px); width: max-content;
+  background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500;
+  padding: 10px 14px; border-radius: 10px;
+}
+body.timer-on .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); }
+
+/* Machine setup */
+.ver { font-family: var(--font-body); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; vertical-align: 2px; }
+.setup { background: var(--surface-2); border-radius: 10px; padding: 0 12px; }
+.setup > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; font-weight: 600; }
+.setup > summary::-webkit-details-marker { display: none; }
+.setup > summary::after { content: "+"; font-family: var(--font-display); font-size: 20px; color: var(--muted); line-height: 1; margin-left: auto; }
+.setup[open] > summary::after { content: "–"; }
+.setup > summary .mine { flex: 1 1 auto; font-weight: 500; color: var(--muted); text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup > summary .mine b { color: var(--accent); font-weight: 600; }
+.setup ul { margin: 0 0 10px; padding-left: 18px; display: grid; gap: 5px; font-size: 14px; }
+.setup .mysetting { display: grid; gap: 4px; padding-bottom: 12px; }
+.setup .mysetting input { width: 100%; min-height: 42px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.setup .mysetting small { color: var(--muted); font-size: 12px; }
+
+/* Videos, swaps, equipment */
+.vids { display: flex; flex-wrap: wrap; gap: 6px; }
+.vid {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 600;
+}
+.vid::before { content: "▶"; font-size: 10px; color: var(--accent); }
+.vid:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swap { margin: 0; font-size: 13.5px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--warn); background: var(--surface-2); }
+.swap b { color: var(--warn); }
+.de { font-size: 13px; color: var(--muted); }
+.de b { color: var(--ink); font-weight: 600; }
+.gear-list { display: grid; gap: 8px; }
+.gear-row { display: grid; gap: 10px; padding: 12px 14px; border-left-width: 4px; }
+.gear-row.is-yes { border-left-color: var(--good); }
+.gear-row.is-no { border-left-color: var(--muted); }
+.gear-main { display: grid; gap: 3px; min-width: 0; }
+.gear-main h3 { font-size: 16px; }
+.used { font-size: 12.5px; color: var(--muted); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg button {
+  min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.seg button[data-gv="yes"][aria-pressed="true"] { background: var(--good); border-color: var(--good); color: var(--on-accent); }
+.seg button[data-gv="no"][aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.progress { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13.5px; color: var(--muted); }
+.progress b { font-family: var(--font-display); font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.field-plain {
+  width: 100%; min-height: 44px; font: inherit; font-size: 16px; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+}
+@media (min-width: 540px) {
+  .gear-row { grid-template-columns: minmax(0, 1fr) 210px; align-items: center; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .t-bar span { transition: transform 0.25s linear; }
+  .tab, .done, .btn { transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+}
+@media (max-width: 380px) {
+  h1 { font-size: 34px; }
+  .setrow { grid-template-columns: 2.7rem minmax(0, 1fr) auto minmax(0, 1fr) 44px; gap: 6px; }
+  .setrow.one { grid-template-columns: 2.7rem minmax(0, 1fr) 44px; }
+  .field input { padding-right: 34px; font-size: 17px; }
+}
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <b><span id="pname">Gym</span> <span id="wk"></span></b>
+      <span class="status" id="status" data-s="idle" role="status">Not connected</span>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Sessions"></nav>
+  </div>
+</header>
+
+<main class="wrap" id="main"></main>
+
+<div class="timer" id="timer" hidden>
+  <div class="wrap timer-in">
+    <div class="t-main"><span class="t-time" id="ttime">0:00</span><span class="t-label" id="tlabel">Rest</span></div>
+    <div class="t-btns">
+      <button class="btn" type="button" id="tplus">+15 s</button>
+      <button class="btn primary" type="button" id="tskip">Done</button>
+    </div>
+    <div class="t-bar" aria-hidden="true"><span id="tfill"></span></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- Plan (loaded from plan/plan.json in the private gym-data repo, cached on the phone) ----------
+  let PLAN = null;
+  let SESSIONS, ORDER, DAY_TO_SESSION, WEEKS, MEDIA, SETUP, FINISHER_SETUP, GEAR, BLOCK_START, FIRST_SESSION, BLOCK_END;
+  function applyPlan(p) {
+    PLAN = p;
+    SESSIONS = p.sessions; ORDER = p.order; DAY_TO_SESSION = p.dayToSession || {}; WEEKS = p.weeks;
+    MEDIA = p.media || {}; SETUP = p.setup || {}; FINISHER_SETUP = p.finisherSetup || {}; GEAR = p.gear || [];
+    const b = p.blockStart.split("-").map(Number);
+    BLOCK_START = new Date(b[0], b[1] - 1, b[2]);
+    FIRST_SESSION = p.firstSession; BLOCK_END = p.blockEnd;
+  }
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const main = $("main");
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const parseISO = (s) => { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); };
+  const fmtDate = (s) => parseISO(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const fmtDateLong = (s) => parseISO(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  const fmtRest = (sec) => sec >= 120 ? (sec / 60) + " min" : sec + " s";
+  const fmtClock = (s) => Math.floor(s / 60) + ":" + pad(s % 60);
+  function weekFor(dateStr) {
+    const diff = Math.round((parseISO(dateStr) - BLOCK_START) / 86400000);
+    return Math.min(4, Math.max(1, Math.floor(diff / 7) + 1));
+  }
+  const setsFor = (ex, wk) => wk === 1 ? Math.min(2, ex.sets) : ex.sets;
+  const topOf = (reps) => { const m = String(reps).match(/(\d+)\D*$/); return m ? Number(m[1]) : Infinity; };
+  function parseNum(v) {
+    const t = String(v).trim().replace(",", ".");
+    if (t === "") return null;
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const hasData = (s) => s && (s.kg != null || s.reps != null || s.sec != null);
+
+  function lsGet(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
+  function lsAll() {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf("gymlog:") === 0) { const v = lsGet(k); if (v) out[k.slice(7)] = v; }
+      }
+    } catch (e) { /* storage unavailable */ }
+    return out;
+  }
+
+  // ---------- State ----------
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const todayISO = iso(today);
+  const state = { view: "sync", date: todayISO };
+  let working = null;
+  let gear = lsGet("gymgear") || { items: {}, maxDb: "", notes: "", updatedAt: null };
+  if (!gear.items) gear.items = {};
+  let settings = lsGet("gymsettings") || { values: {}, updatedAt: null };
+  if (!settings.values) settings.values = {};
+  let dbNote = null;
+
+  const docId = () => state.date + "_" + state.view;
+  const isSession = (v) => !!ORDER && ORDER.indexOf(v) !== -1;
+  function defaultView() {
+    if (!PLAN) return "sync";
+    return todayISO < FIRST_SESSION ? ORDER[0] : (DAY_TO_SESSION[today.getDay()] || "rest");
+  }
+
+  function emptyBody() {
+    const s = SESSIONS[state.view];
+    return { date: state.date, session: state.view, sessionName: s.name, week: weekFor(state.date), exercises: {}, finisher: false, notes: "", updatedAt: null };
+  }
+  function loadWorking() {
+    if (!isSession(state.view)) { working = null; return; }
+    const id = docId();
+    working = { id: id, body: clone(lsGet("gymlog:" + id) || emptyBody()) };
+    if (!working.body.exercises) working.body.exercises = {};
+  }
+  const allDocs = () => lsAll();
+
+  // ---------- GitHub sync ----------
+  const API = "https://api.github.com";
+  let gh = lsGet("gh:cfg");            // { owner, repo, token }
+  let shas = lsGet("gh:shas") || {};   // path -> blob sha, needed to update a file
+  let queue = lsGet("gh:queue") || {}; // path -> change counter, files waiting to upload
+  let lastSync = lsGet("gh:last");
+  let syncState = "idle";              // idle | pending | synced | offline | error | auth
+  let syncing = false, syncAgain = false, syncTimer = null;
+
+  function setStatus() {
+    const el = $("status");
+    const waiting = Object.keys(queue).length;
+    let text, s;
+    if (!gh) { text = "Not connected"; s = "idle"; }
+    else if (syncState === "auth") { text = "Sync stopped · see Sync tab"; s = "error"; }
+    else if (waiting && syncState === "offline") { text = "Saved on phone · syncs when online"; s = "local"; }
+    else if (waiting && syncState === "error") { text = "Saved on phone · will retry"; s = "local"; }
+    else if (waiting) { text = "Saved on phone · syncing…"; s = "saving"; }
+    else { text = "Synced"; s = "saved"; }
+    el.textContent = text;
+    el.dataset.s = s;
+  }
+
+  const encPath = (p) => p.split("/").map(encodeURIComponent).join("/");
+  const contentsURL = (path) => API + "/repos/" + encodeURIComponent(gh.owner) + "/" + encodeURIComponent(gh.repo) + "/contents/" + encPath(path);
+  function ghHeaders(json) {
+    const h = { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + gh.token, "X-GitHub-Api-Version": "2022-11-28" };
+    if (json) h["Content-Type"] = "application/json";
+    return h;
+  }
+  function toB64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let k = 0; k < bytes.length; k += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + 0x8000));
+    return btoa(bin);
+  }
+  function fromB64(b) {
+    const bin = atob(String(b).replace(/\s/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+    return new TextDecoder().decode(bytes);
+  }
+  function httpError(r) { const e = new Error("HTTP " + r.status); e.status = r.status; return e; }
+  const isAuthError = (e) => e && (e.status === 401 || e.status === 403 || e.status === 404);
+
+  async function ghGet(path) {
+    const r = await fetch(contentsURL(path), { headers: ghHeaders(), cache: "no-store" });
+    if (r.status === 404) return null;
+    if (!r.ok) throw httpError(r);
+    const j = await r.json();
+    if (Array.isArray(j)) return j;
+    shas[path] = j.sha; lsSet("gh:shas", shas);
+    return JSON.parse(fromB64(j.content));
+  }
+  async function ghPut(path, obj, keepalive) {
+    const payload = (sha) => JSON.stringify(Object.assign({ message: "Update " + path, content: toB64(JSON.stringify(obj, null, 2) + "\n") }, sha ? { sha: sha } : {}));
+    let r = await fetch(contentsURL(path), { method: "PUT", headers: ghHeaders(true), body: payload(shas[path]), keepalive: !!keepalive });
+    if (r.status === 409 || r.status === 422) {
+      // Our copy of the file version is out of date (or missing): fetch the current one and retry once.
+      const g = await fetch(contentsURL(path), { headers: ghHeaders(), cache: "no-store" });
+      const sha = g.ok ? (await g.json()).sha : undefined;
+      r = await fetch(contentsURL(path), { method: "PUT", headers: ghHeaders(true), body: payload(sha) });
+    }
+    if (!r.ok) throw httpError(r);
+    const j = await r.json();
+    shas[path] = j.content.sha; lsSet("gh:shas", shas);
+  }
+
+  function localFor(path) {
+    if (path === "gear/equipment.json") return gear;
+    if (path === "gear/settings.json") return settings;
+    const m = path.match(/^logs\/(.+)\.json$/);
+    return m ? lsGet("gymlog:" + m[1]) : null;
+  }
+  function enqueue(path, delay) {
+    queue[path] = (queue[path] || 0) + 1;
+    lsSet("gh:queue", queue);
+    setStatus();
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(), delay == null ? 30000 : delay);
+  }
+  async function syncNow(keepalive) {
+    clearTimeout(syncTimer); syncTimer = null;
+    if (!gh) { setStatus(); return; }
+    if (syncing) { syncAgain = true; return; }
+    const paths = Object.keys(queue);
+    if (!paths.length) { setStatus(); return; }
+    if (navigator.onLine === false) { syncState = "offline"; setStatus(); return; }
+    syncing = true;
+    try {
+      for (const path of paths) {
+        const tok = queue[path];
+        const obj = localFor(path);
+        if (obj) await ghPut(path, obj, keepalive);
+        if (queue[path] === tok) { delete queue[path]; lsSet("gh:queue", queue); }
+      }
+      lastSync = new Date().toISOString(); lsSet("gh:last", lastSync);
+      syncState = "synced";
+    } catch (e) {
+      syncState = isAuthError(e) ? "auth" : (navigator.onLine === false ? "offline" : "error");
+    } finally {
+      syncing = false;
+      setStatus();
+      if (state.view === "sync") renderSync();
+      if (syncAgain) { syncAgain = false; syncTimer = setTimeout(() => syncNow(), 2000); }
+      else if (Object.keys(queue).length && syncState !== "auth") syncTimer = setTimeout(() => syncNow(), 60000);
+    }
+  }
+  window.addEventListener("online", () => { if (syncState === "offline") syncState = "idle"; syncNow(); });
+
+  async function pullRemote(showPlanToast) {
+    const p = await ghGet("plan/plan.json");
+    if (p && p.sessions) {
+      const changed = !PLAN || (p.updatedAt || "") !== (PLAN.updatedAt || "");
+      lsSet("gym:plan", p);
+      if (changed) {
+        const first = !PLAN;
+        applyPlan(p);
+        if (first || (!isSession(state.view) && ["rest", "gear", "guide", "sync"].indexOf(state.view) === -1)) state.view = defaultView();
+        loadWorking();
+        render();
+        if (!first && showPlanToast) toast("Your plan was updated.");
+      }
+    }
+    const g = await ghGet("gear/equipment.json");
+    if (g && (g.updatedAt || "") > (gear.updatedAt || "") && !queue["gear/equipment.json"]) {
+      gear = g; if (!gear.items) gear.items = {};
+      lsSet("gymgear", gear);
+      if (state.view === "gear") renderGear(); else renderSwaps();
+    }
+    const st = await ghGet("gear/settings.json");
+    if (st && (st.updatedAt || "") > (settings.updatedAt || "") && !queue["gear/settings.json"]) {
+      settings = st; if (!settings.values) settings.values = {};
+      lsSet("gymsettings", settings);
+      refreshSettingsUI();
+    }
+    return p;
+  }
+  async function pullOnOpen() {
+    if (!gh || navigator.onLine === false) { if (gh) syncState = "offline"; setStatus(); return; }
+    try { await pullRemote(true); if (syncState !== "auth") syncState = "synced"; }
+    catch (e) { syncState = isAuthError(e) ? "auth" : (navigator.onLine === false ? "offline" : "error"); }
+    setStatus();
+    syncNow();
+  }
+
+  // ---------- Saving (phone first, then GitHub) ----------
+  function markDirty() {
+    if (!working) return;
+    working.body.updatedAt = new Date().toISOString();
+    working.body.week = weekFor(working.body.date);
+    lsSet("gymlog:" + working.id, working.body);
+    enqueue("logs/" + working.id + ".json");
+  }
+  function flush() { if (Object.keys(queue).length) syncNow(); }
+  function gearChanged() {
+    gear.updatedAt = new Date().toISOString();
+    lsSet("gymgear", gear);
+    enqueue("gear/equipment.json", 5000);
+  }
+  function settingsChanged() {
+    settings.updatedAt = new Date().toISOString();
+    lsSet("gymsettings", settings);
+    enqueue("gear/settings.json", 5000);
+  }
+  function mineHTML(v) { return v ? "Yours: <b>" + esc(v) + "</b>" : ""; }
+  function refreshSettingsUI() {
+    if (!isSession(state.view)) return;
+    SESSIONS[state.view].exercises.forEach((ex) => {
+      const su = SETUP[ex.id];
+      if (!su || !su.key) return;
+      const v = settings.values[su.key] || "";
+      const span = $("mine-" + ex.id);
+      if (span) span.innerHTML = mineHTML(v);
+      const inp = $("set-" + ex.id);
+      if (inp && document.activeElement !== inp) inp.value = v;
+    });
+  }
+  function showDbNote(msg) {
+    dbNote = msg;
+    const el = $("dbnote");
+    if (el) { el.hidden = !msg; el.textContent = msg || ""; }
+  }
+
+  // ---------- Sync tab actions ----------
+  function syncMsg(text, kind) {
+    const el = $("gh-msg");
+    if (el) { el.textContent = text; el.dataset.k = kind || ""; el.hidden = !text; }
+  }
+  async function connect() {
+    const owner = $("gh-owner").value.trim(), repo = $("gh-repo").value.trim() || "gym-data", token = $("gh-token").value.trim();
+    if (!owner || !token) { syncMsg("Enter your GitHub username and the key.", "err"); return; }
+    if (navigator.onLine === false) { syncMsg("You're offline. Connect once with internet; after that the app works offline.", "err"); return; }
+    const prev = gh;
+    gh = { owner: owner, repo: repo, token: token };
+    syncMsg("Checking…");
+    try {
+      const p = await ghGet("plan/plan.json");
+      if (!p || !p.sessions) { const e = new Error("no plan"); e.status = 404; throw e; }
+      lsSet("gh:cfg", gh);
+      PLAN = null; // force a fresh apply and a jump to today's view
+      await pullRemote(false);
+      syncState = "synced";
+      state.view = defaultView(); loadWorking(); render();
+      toast("Connected. Your plan is loaded.");
+      syncNow();
+    } catch (e) {
+      gh = prev;
+      syncMsg(e.status === 401 ? "GitHub didn't accept that key. Check you copied all of it."
+        : (e.status === 403 || e.status === 404) ? "Couldn't open " + owner + "/" + repo + ". Check the username, and that the key has access to that repository."
+        : "Couldn't reach GitHub. Check your internet and try again.", "err");
+    }
+  }
+  async function restoreLogs() {
+    syncMsg("Fetching your logs…");
+    try {
+      const list = await ghGet("logs");
+      const files = (Array.isArray(list) ? list : []).filter((f) => /\.json$/.test(f.name));
+      let added = 0;
+      for (const f of files) {
+        const id = f.name.replace(/\.json$/, "");
+        if (lsGet("gymlog:" + id)) continue;
+        const doc = await ghGet("logs/" + f.name);
+        if (doc) { lsSet("gymlog:" + id, doc); added++; }
+      }
+      syncMsg(added ? "Restored " + added + " session" + (added === 1 ? "" : "s") + "." : "Nothing to restore: this phone already has every log.");
+    } catch (e) {
+      syncMsg(isAuthError(e) ? "GitHub refused the request. Check the key below." : "Couldn't reach GitHub. Try again with internet.", "err");
+    }
+  }
+  let disconnectArmed = false;
+  function disconnect(btn) {
+    if (!disconnectArmed) { disconnectArmed = true; btn.textContent = "Tap again to disconnect"; setTimeout(() => { disconnectArmed = false; if (btn.isConnected) btn.textContent = "Disconnect"; }, 4000); return; }
+    disconnectArmed = false;
+    gh = null;
+    try { localStorage.removeItem("gh:cfg"); } catch (e) { /* ignore */ }
+    syncState = "idle"; setStatus(); renderSync();
+  }
+
+  // ---------- Rendering ----------
+  function renderTabs() {
+    const items = !PLAN ? [{ k: "sync", small: "GitHub", label: "Connect" }] :
+      ORDER.map((k) => ({ k: k, small: SESSIONS[k].short, label: SESSIONS[k].name }))
+      .concat([{ k: "rest", small: "Mon Wed Fri", label: "Rest day" }, { k: "gear", small: "Your gym", label: "Equipment" }, { k: "guide", small: "How to", label: "Guide" }, { k: "sync", small: "GitHub", label: "Sync" }]);
+    $("tabs").innerHTML = items.map((t) =>
+      '<button type="button" class="tab s-' + t.k + '" data-view="' + t.k + '" aria-current="' + (state.view === t.k) + '">' +
+      "<small>" + t.small + "</small><span>" + t.label + "</span></button>"
+    ).join("");
+  }
+
+  function banner() {
+    const longDay = (d) => parseISO(d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
+    if (state.date < FIRST_SESSION) return '<p class="banner"><strong>' + esc(PLAN.name) + " starts " + longDay(FIRST_SESSION) + ".</strong> Have a look around. Logging works on any date.</p>";
+    if (state.date > BLOCK_END) return '<p class="banner"><strong>' + esc(PLAN.name) + " finished on " + longDay(BLOCK_END) + ".</strong> Ask Claude to review your logs and plan the next block.</p>";
+    return "";
+  }
+
+  function exerciseHTML(ex, wk) {
+    const n = setsFor(ex, wk);
+    const entry = working.body.exercises[ex.id];
+    const logged = (entry && entry.sets) || [];
+    const rows = Math.max(n, logged.length);
+    let h = '<article class="card ex" id="ex-' + ex.id + '">';
+    h += '<div class="ex-head"><span class="ex-no">' + ex.no + '</span><div class="ex-title"><h2>' + ex.name + "</h2>";
+    h += '<span class="ex-rx"><b>' + n + " × " + ex.reps + "</b>" + (ex.alt ? " · " + ex.alt : "") +  " · " + (ex.rest ? "rest " + fmtRest(ex.rest) : "no rest, straight to " + ex.no.replace("A", "B")) + "</span></div></div>";
+    h += '<div class="hint" id="hint-' + ex.id + '"></div>';
+    h += '<p class="swap" id="swap-' + ex.id + '" hidden></p>';
+    if (ex.note) h += '<p class="ex-note">' + ex.note + "</p>";
+    h += '<div class="sets">';
+    for (let i = 0; i < rows; i++) {
+      const v = logged[i] || {};
+      const base = ex.id + "-" + i;
+      const val = (x) => x == null ? "" : String(x);
+      h += '<div class="setrow' + (ex.unit === "sec" ? " one" : "") + (v.done ? " is-done" : "") + '" data-ex="' + ex.id + '" data-i="' + i + '">';
+      h += '<span class="setno">Set ' + (i + 1) + "</span>";
+      if (ex.unit === "sec") {
+        h += '<label class="field"><input id="' + base + '-sec" class="num" data-f="sec" inputmode="numeric" autocomplete="off" placeholder="' + ex.reps.replace(" s", "") + '" value="' + val(v.sec) + '" aria-label="' + ex.name + " set " + (i + 1) + ' seconds"><i>SEC</i></label>';
+      } else {
+        const unitLabel = ex.unit === "assist" ? "ASSIST" : "KG";
+        const ph = ex.unit === "assist" ? "0" : ex.bw ? "BW" : "kg";
+        h += '<label class="field"><input id="' + base + '-kg" class="num" data-f="kg" inputmode="decimal" autocomplete="off" placeholder="' + ph + '" value="' + val(v.kg) + '" aria-label="' + ex.name + " set " + (i + 1) + (ex.unit === "assist" ? " assistance kg" : " kg") + '"><i>' + unitLabel + "</i></label>";
+        h += '<span class="x" aria-hidden="true">×</span>';
+        h += '<label class="field"><input id="' + base + '-reps" class="num" data-f="reps" inputmode="numeric" autocomplete="off" placeholder="' + ex.reps.split(" ")[0] + '" value="' + val(v.reps) + '" aria-label="' + ex.name + " set " + (i + 1) + ' reps"><i>REPS</i></label>';
+      }
+      h += '<button type="button" class="done" aria-pressed="' + (!!v.done) + '" aria-label="Set ' + (i + 1) + ' done, start rest">✓</button>';
+      h += "</div>";
+    }
+    h += "</div>";
+    const su = SETUP[ex.id];
+    if (su) {
+      const mine = su.key ? (settings.values[su.key] || "") : "";
+      h += '<details class="setup"' + (su.key && !mine ? " open" : "") + "><summary>Set up" +
+        (su.key ? '<span class="mine" id="mine-' + ex.id + '">' + mineHTML(mine) + "</span>" : "") + "</summary>";
+      h += "<ul>" + su.steps.map((t) => "<li>" + t + "</li>").join("") + "</ul>";
+      if (su.key) h += '<label class="mysetting" for="set-' + ex.id + '"><span class="label">Your settings</span>' +
+        '<input id="set-' + ex.id + '" data-setkey="' + su.key + '" autocomplete="off" placeholder="' + su.field + '">' +
+        "<small>Note the seat and pad numbers once. Next time they show here and setup takes seconds.</small></label>";
+      h += "</details>";
+    }
+    const m = MEDIA[ex.id];
+    if (m && m.demos.length) h += '<div class="vids">' + m.demos.map((d) => '<a class="vid" href="' + d[1] + '" target="_blank" rel="noopener">' + d[0] + "</a>").join("") + "</div>";
+    h += '<details class="cues"><summary>How to do it</summary><p>' + ex.cues + "</p>" +
+      (m && m.de ? '<p class="de">Name at your gym: <b>' + m.de + "</b></p>" : "") + "</details>";
+    h += "</article>";
+    return h;
+  }
+
+  function renderSession() {
+    const s = SESSIONS[state.view];
+    const wk = weekFor(state.date);
+    const W = WEEKS[wk - 1];
+    let h = banner();
+    h += '<p class="banner" id="dbnote"' + (dbNote ? "" : " hidden") + ">" + (dbNote || "") + "</p>";
+    h += '<section class="hero"><p class="eyebrow">' + s.day + " · " + s.kind + "</p><h1>" + s.name + "</h1>";
+    h += '<p class="meta">' + s.meta + "</p>";
+    h += '<div class="target"><strong>Week ' + wk + "</strong> · " + W.sets + " · " + W.effort + "</div>";
+    h += '<label class="datefield" for="logdate">Log date <input type="date" id="logdate" value="' + state.date + '"></label></section>';
+
+    h += '<details class="card"><summary>Warm-up · 7 min</summary><div class="card-body"><ol>' +
+      "<li>5 min easy treadmill or rower.</li>" +
+      "<li>10 bodyweight squats, 10 arm circles each way, 10 band pull-aparts or light cable rows.</li>" +
+      "<li>First exercise only: 1 light set of 10 (~50%), then 1 set of 5 at ~75%. These don't count as working sets.</li>" +
+      "</ol></div></details>";
+
+    s.exercises.forEach((ex, i) => {
+      if (ex.ss === "A") {
+        const b = s.exercises[i + 1];
+        h += '<p class="ss-note">Superset · ' + ex.no + " then " + b.no + " back to back, rest " + fmtRest(b.rest) + "</p>";
+      }
+      h += exerciseHTML(ex, wk);
+    });
+
+    if (s.finisher) {
+      h += '<section class="card finisher"><span class="label">Finisher · ' + s.finisher.time + "</span><h2>" + s.finisher.title + "</h2><p class=\"meta\">" + s.finisher.text + "</p>";
+      const fs = FINISHER_SETUP[state.view];
+      if (fs) h += '<details class="setup"><summary>Set up</summary><ul>' + fs.map((t) => "<li>" + t + "</li>").join("") + "</ul></details>";
+      h += '<label class="check" for="finisher"><input type="checkbox" id="finisher"' + (working.body.finisher ? " checked" : "") + "> Finisher done</label></section>";
+    } else {
+      h += '<p class="fineprint">No cardio tonight. Stretch for 2–3 minutes if you like, then go home, eat and sleep.</p>';
+    }
+
+    h += '<section class="card notes"><label class="label" for="notes">Notes for Claude</label>' +
+      '<textarea id="notes" placeholder="Energy, anything that felt wrong, pain, a weight that was too easy…"></textarea></section>';
+
+    h += '<div class="actions"><button type="button" class="btn primary" id="copylog">Copy log for Claude</button>' +
+      ("wakeLock" in navigator ? '<button type="button" class="btn" id="wakebtn" aria-pressed="' + wantWake + '">' + (wantWake ? "Screen stays on" : "Keep screen on") + "</button>" : "") +
+      "</div>";
+    h += '<div id="copyfallback"></div>';
+    h += '<p class="fineprint">Your sets save on your phone as you type and upload to GitHub when you have internet, so Claude can read them. If the status at the top shows a sync problem, tap “Copy log for Claude” and paste it into the chat instead.</p>';
+
+    main.innerHTML = h;
+    $("notes").value = working.body.notes || "";
+    main.querySelectorAll("[data-setkey]").forEach((inp) => { inp.value = settings.values[inp.dataset.setkey] || ""; });
+    renderHints();
+    renderSwaps();
+  }
+
+  function fmtSets(ex, sets) {
+    return sets.filter(hasData).map((s) => {
+      if (ex.unit === "sec") return (s.sec != null ? s.sec : "?") + " s";
+      const r = s.reps != null ? s.reps : "?";
+      if (ex.unit === "assist") return (s.kg ? "assist " + s.kg : "BW") + "×" + r;
+      return (s.kg != null ? s.kg : "BW") + "×" + r;
+    }).join(", ");
+  }
+
+  function renderHints() {
+    if (!isSession(state.view)) return;
+    const s = SESSIONS[state.view];
+    const docs = Object.values(allDocs())
+      .filter((d) => d && d.session === state.view && d.date < state.date && d.exercises)
+      .sort((a, b) => (a.date < b.date ? 1 : -1));
+    s.exercises.forEach((ex) => {
+      const el = $("hint-" + ex.id);
+      if (!el) return;
+      const prev = docs.find((d) => d.exercises[ex.id] && (d.exercises[ex.id].sets || []).some(hasData));
+      if (!prev) {
+        el.innerHTML = "No log yet. Start light, keep perfect form, and write down what you use.";
+        return;
+      }
+      const sets = prev.exercises[ex.id].sets.filter(hasData);
+      const top = topOf(ex.reps);
+      const hitTop = sets.length >= 2 && sets.every((x) => (ex.unit === "sec" ? x.sec : x.reps) >= top);
+      let up = "";
+      if (hitTop) {
+        up = ex.unit === "sec" ? "Top of the range last time. Hold 5–10 s longer today."
+          : ex.unit === "assist" ? (sets.every((x) => !x.kg) ? "Top of the range unassisted. Ask Claude about adding weight." : "Top of the range last time. Drop the assistance one step today.")
+          : "Top of the range on every set last time. Add the smallest weight step today.";
+      }
+      el.innerHTML = "Last time (" + esc(fmtDate(prev.date)) + "): <b>" + esc(fmtSets(ex, sets)) + "</b>" + (up ? '<span class="up">↑ ' + up + "</span>" : "");
+    });
+  }
+
+  function nextSessionFrom(dateStr) {
+    const d = parseISO(dateStr);
+    for (let i = 1; i <= 7; i++) {
+      const n = new Date(d); n.setDate(d.getDate() + i);
+      const k = DAY_TO_SESSION[n.getDay()];
+      if (k) return { k: k, date: iso(n) };
+    }
+    return null;
+  }
+
+  function renderRest() {
+    const wk = weekFor(todayISO);
+    const next = nextSessionFrom(todayISO);
+    let h = banner();
+    h += '<section class="hero"><p class="eyebrow">Monday · Wednesday · Friday</p><h1>Rest day</h1><p class="meta">No gym. Move a little, recover a lot.</p></section>';
+    h += '<section class="card"><div class="card-body" style="padding-top:14px"><span class="label">Step target · week ' + wk + '</span><span class="big">' + WEEKS[wk - 1].steps.toLocaleString("en-GB") + '</span><p class="meta">steps a day on average. Check your phone\'s health app.</p></div></section>';
+    h += '<section class="card"><div class="card-body" style="padding-top:14px"><h2>30 min walk</h2><p>Daytime is best: the daylight also helps you sleep. It can be split into 3 × 10 min writing breaks.</p><p>Tip: after every ~50 min of writing, walk for 5–10 min.</p></div></section>';
+    h += '<details class="card"><summary>Optional core at home · 10 min</summary><div class="card-body"><p>2 rounds:</p><ul><li>Dead bug × 10 per side</li><li>Side plank × 30 s per side</li><li>Plank × 40 s</li></ul><p>Then stretch hip flexors, hamstrings and chest.</p></div></details>';
+    if (next) h += '<button type="button" class="btn primary" data-view="' + next.k + '">Next session: ' + fmtDate(next.date) + " · " + SESSIONS[next.k].name + "</button>";
+    main.innerHTML = h;
+  }
+
+  function weeksTable() {
+    return '<p>RIR means reps in reserve: how many more good reps you could have done when you stopped.</p><div class="tbl-wrap"><table><thead><tr><th>Week</th><th>Sets</th><th>Effort</th><th>Steps/day</th></tr></thead><tbody>' +
+      WEEKS.map((w, k) => "<tr><td>" + (k + 1) + "</td><td>" + (k === 0 ? "2" : "3") + "</td><td>" + w.effort.replace("stop with ", "") + "</td><td>" + w.steps.toLocaleString("en-GB") + "</td></tr>").join("") +
+      "</tbody></table></div><p>Rest 2 min on the first two exercises, 60–90 s on the rest. Form beats weight, always.</p>";
+  }
+  function renderGuide() {
+    let h = '<section class="hero"><p class="eyebrow">' + esc(PLAN.name) + " · " + fmtDate(FIRST_SESSION) + " – " + fmtDate(BLOCK_END) + '</p><h1>Guide</h1><p class="meta">The rules behind your plan.</p></section>';
+    (PLAN.guide || []).forEach((g) => {
+      const inner = g.type === "weeks" ? weeksTable() : (g.html || "");
+      h += '<details class="card"' + (g.open ? " open" : "") + "><summary>" + esc(g.title) + '</summary><div class="card-body">' + inner + "</div></details>";
+    });
+    main.innerHTML = h;
+  }
+
+  function renderSync() {
+    let h = '<section class="hero"><p class="eyebrow">GitHub</p><h1>' + (gh ? "Sync" : "Connect") + "</h1>";
+    if (!gh) {
+      h += '<p class="meta">Connect the app to your private <b>gym-data</b> repository. Your plan loads from there, and your logs and settings save there so Claude can read them. You only do this once.</p></section>';
+      h += '<section class="card notes">' +
+        '<label class="label" for="gh-owner">GitHub username</label><input class="field-plain" id="gh-owner" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<label class="label" for="gh-repo">Repository</label><input class="field-plain" id="gh-repo" value="gym-data" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+        '<label class="label" for="gh-token">Key (fine-grained token)</label><input class="field-plain" id="gh-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">' +
+        '<p class="sync-msg" id="gh-msg" role="status" hidden></p>' +
+        '<div class="actions"><button type="button" class="btn primary" id="gh-connect">Connect</button></div></section>';
+      h += '<details class="card"><summary>How to make the key</summary><div class="card-body"><ol class="steps">' +
+        "<li>On github.com, signed in to your fitness account: <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>" +
+        "<li>Name it <b>Gym app</b>. Set an expiry, for example 1 year.</li>" +
+        "<li>Repository access: <b>Only select repositories → gym-data</b>.</li>" +
+        "<li>Permissions → Repository permissions → <b>Contents: Read and write</b>. Leave everything else as it is.</li>" +
+        "<li>Generate the token, copy it, and paste it above.</li></ol>" +
+        "<p>The key can only read and write <b>gym-data</b>. If you lose your phone, delete it on GitHub.</p></div></details>";
+    } else {
+      const waiting = Object.keys(queue).length;
+      const when = lastSync ? new Date(lastSync).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "not yet";
+      h += '<p class="meta">Your logs, equipment and machine settings upload to GitHub; your plan downloads from it.</p></section>';
+      h += '<section class="card"><div class="card-body" style="padding-top:14px"><dl class="kv">' +
+        "<dt>Repository</dt><dd>" + esc(gh.owner) + "/" + esc(gh.repo) + "</dd>" +
+        "<dt>Last upload</dt><dd>" + esc(when) + "</dd>" +
+        "<dt>Waiting</dt><dd>" + (waiting ? waiting + " file" + (waiting === 1 ? "" : "s") : "nothing, all uploaded") + "</dd>" +
+        "<dt>Plan</dt><dd>" + esc(PLAN ? PLAN.name + " · updated " + fmtDate((PLAN.updatedAt || "").slice(0, 10) || todayISO) : "not loaded") + "</dd></dl>" +
+        (syncState === "auth" ? '<p class="sync-msg" data-k="err">GitHub refused the key. It may have expired or been deleted. Disconnect, make a new key, and connect again. Your logs are safe on this phone.</p>' : "") +
+        '<p class="sync-msg" id="gh-msg" role="status" hidden></p>' +
+        '<div class="actions"><button type="button" class="btn primary" id="gh-sync">Sync now</button><button type="button" class="btn" id="gh-restore">Restore logs from GitHub</button><button type="button" class="btn" id="gh-disconnect">Disconnect</button></div>' +
+        "</div></section>";
+      h += '<p class="fineprint">Restore is for a new or reset phone: it downloads any sessions this phone doesn\'t have.</p>';
+    }
+    main.innerHTML = h;
+  }
+
+  function isMissing(exId) {
+    const m = MEDIA[exId];
+    if (!m || !m.needs) return false;
+    return m.needs.some((group) => group.length > 0 && group.every((g) => gear.items[g] === "no"));
+  }
+  function renderSwaps() {
+    if (!isSession(state.view)) return;
+    SESSIONS[state.view].exercises.forEach((ex) => {
+      const el = $("swap-" + ex.id);
+      if (!el) return;
+      const m = MEDIA[ex.id];
+      const show = isMissing(ex.id) && m && m.swap;
+      el.hidden = !show;
+      el.innerHTML = show ? "<b>Not at your gym:</b> " + m.swap : "";
+    });
+  }
+
+  function gearUsage(gid) {
+    const uses = [], links = [], seen = {};
+    ORDER.forEach((k) => {
+      SESSIONS[k].exercises.forEach((ex) => {
+        const m = MEDIA[ex.id];
+        if (!m || !m.needs.some((g) => g.indexOf(gid) !== -1)) return;
+        const u = uses.find((x) => x.name === ex.name);
+        if (u) u.days.push(SESSIONS[k].short); else uses.push({ name: ex.name, days: [SESSIONS[k].short] });
+        m.demos.forEach((d) => { if (!seen[d[1]]) { seen[d[1]] = true; links.push(d); } });
+      });
+    });
+    return { uses: uses, links: links.slice(0, 2) };
+  }
+
+  function renderGear() {
+    const marked = GEAR.filter((g) => gear.items[g.id]).length;
+    let h = '<section class="hero"><p class="eyebrow">Your gym</p><h1>Equipment</h1>' +
+      '<p class="meta">Walk round the gym and mark what\'s there. Your answers save as you tap, Claude reads them to adjust your plan, and sessions show a swap for anything missing. The second name is what staff and machine labels at your gym use.</p></section>';
+    h += '<p class="banner" id="dbnote"' + (dbNote ? "" : " hidden") + ">" + (dbNote || "") + "</p>";
+    h += '<div class="progress"><span><b id="gear-count">' + marked + "</b> of " + GEAR.length + ' marked</span><span>Tap again to clear</span></div>';
+    h += '<div class="gear-list">';
+    GEAR.forEach((g) => {
+      const v = gear.items[g.id];
+      const u = gearUsage(g.id);
+      const usedText = g.summary || u.uses.map((x) => x.name + " (" + x.days.join(", ") + ")").join(" · ") || g.alsoFor || "";
+      h += '<div class="card gear-row' + (v ? " is-" + v : "") + '" data-g="' + g.id + '"><div class="gear-main">';
+      h += "<h3>" + g.name + '</h3><span class="de">' + g.de + "</span>";
+      if (usedText) h += '<span class="used">For: ' + usedText + (u.uses.length && g.alsoFor ? " · " + g.alsoFor : "") + "</span>";
+      if (!g.noLinks && u.links.length) h += '<div class="vids">' + u.links.map((d) => '<a class="vid" href="' + d[1] + '" target="_blank" rel="noopener">' + d[0] + "</a>").join("") + "</div>";
+      h += '</div><div class="seg" role="group" aria-label="' + g.name + ' at your gym">' +
+        '<button type="button" data-gv="yes" aria-pressed="' + (v === "yes") + '">Have it</button>' +
+        '<button type="button" data-gv="no" aria-pressed="' + (v === "no") + '">Not here</button></div></div>';
+    });
+    h += "</div>";
+    h += '<section class="card notes"><label class="label" for="gear-maxdb">Heaviest dumbbell (kg)</label>' +
+      '<input class="field-plain" id="gear-maxdb" inputmode="decimal" autocomplete="off" placeholder="e.g. 40">' +
+      '<label class="label" for="gear-notes">Anything else at your gym?</label>' +
+      '<textarea id="gear-notes" placeholder="Other machines, things that are always busy, broken equipment…"></textarea></section>';
+    h += '<section class="card"><div class="card-body" style="padding-top:14px"><h2>Not sure what a machine is?</h2>' +
+      "<p>Take a photo of it, including the instruction sticker if there is one, and put it in your Fitness folder. Claude can tell you what it is, how to set the seat and pads, and where it fits in your plan.</p>" +
+      "<p>Or ask at the counter: <b>Wo finde ich …?</b> (Where do I find …?) followed by the German name.</p></div></section>";
+    main.innerHTML = h;
+    $("gear-maxdb").value = gear.maxDb || "";
+    $("gear-notes").value = gear.notes || "";
+  }
+
+  function toggleGear(btn) {
+    const row = btn.closest(".gear-row");
+    if (!row) return;
+    const gid = row.dataset.g, val = btn.dataset.gv;
+    const next = gear.items[gid] === val ? null : val;
+    if (next) gear.items[gid] = next; else delete gear.items[gid];
+    row.classList.remove("is-yes", "is-no");
+    if (next) row.classList.add("is-" + next);
+    row.querySelectorAll("[data-gv]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.gv === next)));
+    const c = $("gear-count");
+    if (c) c.textContent = GEAR.filter((g) => gear.items[g.id]).length;
+    gearChanged();
+  }
+
+  function render() {
+    document.body.className = document.body.className.replace(/\bs-[a-z-]+\b/g, "").trim();
+    document.body.classList.add("s-" + state.view);
+    renderTabs();
+    $("pname").textContent = PLAN ? PLAN.name : "Gym";
+    $("wk").textContent = PLAN ? "· Week " + weekFor(isSession(state.view) ? state.date : todayISO) + " of " + WEEKS.length : "";
+    setStatus();
+    if (!PLAN || state.view === "sync") renderSync();
+    else if (isSession(state.view)) renderSession();
+    else if (state.view === "rest") renderRest();
+    else if (state.view === "gear") renderGear();
+    else renderGuide();
+  }
+
+  // ---------- Interaction ----------
+  function goTo(v) {
+    if (v === state.view) return;
+    flush();
+    state.view = v;
+    loadWorking();
+    render();
+    window.scrollTo(0, 0);
+    const t = document.querySelector('.tab[data-view="' + v + '"]');
+    if (t && t.scrollIntoView) t.scrollIntoView({ block: "nearest", inline: "center" });
+  }
+
+  document.addEventListener("click", (e) => {
+    const v = e.target.closest("[data-view]");
+    if (v) { goTo(v.dataset.view); return; }
+    const gv = e.target.closest("[data-gv]");
+    if (gv) { toggleGear(gv); return; }
+    const d = e.target.closest(".done");
+    if (d) { toggleDone(d); return; }
+    if (e.target.closest("#copylog")) { copyLog(); return; }
+    if (e.target.closest("#gh-connect")) { connect(); return; }
+    if (e.target.closest("#gh-sync")) { syncMsg("Syncing…"); pullOnOpen().then(() => syncMsg(syncState === "auth" ? "" : "Up to date.")); return; }
+    if (e.target.closest("#gh-restore")) { restoreLogs(); return; }
+    const dc = e.target.closest("#gh-disconnect");
+    if (dc) { disconnect(dc); return; }
+    if (e.target.closest("#wakebtn")) { toggleWake(); return; }
+  });
+
+  main.addEventListener("input", (e) => {
+    const t = e.target;
+    if (t.id === "gear-maxdb") { gear.maxDb = t.value.trim(); gearChanged(); return; }
+    if (t.id === "gear-notes") { gear.notes = t.value; gearChanged(); return; }
+    if (t.dataset && t.dataset.setkey) {
+      const key = t.dataset.setkey, v = t.value.trim();
+      if (v) settings.values[key] = v; else delete settings.values[key];
+      if (isSession(state.view)) SESSIONS[state.view].exercises.forEach((ex) => {
+        const su = SETUP[ex.id];
+        if (su && su.key === key) { const span = $("mine-" + ex.id); if (span) span.innerHTML = mineHTML(v); }
+      });
+      settingsChanged();
+      return;
+    }
+    if (!working) return;
+    if (t.classList.contains("num")) {
+      const row = t.closest(".setrow");
+      const ex = row.dataset.ex, i = Number(row.dataset.i);
+      const entry = entryFor(ex);
+      while (entry.sets.length <= i) entry.sets.push({});
+      entry.sets[i][t.dataset.f] = parseNum(t.value);
+      markDirty();
+    } else if (t.id === "notes") {
+      working.body.notes = t.value;
+      markDirty();
+    }
+  });
+  main.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "logdate" && t.value) {
+      flush();
+      state.date = t.value;
+      loadWorking();
+      render();
+    } else if (t.id === "finisher" && working) {
+      working.body.finisher = t.checked;
+      markDirty();
+    }
+  });
+
+  function entryFor(exId) {
+    const s = SESSIONS[state.view];
+    const ex = s.exercises.find((x) => x.id === exId);
+    let entry = working.body.exercises[exId];
+    if (!entry) entry = working.body.exercises[exId] = { name: ex.name, sets: [] };
+    if (!entry.sets) entry.sets = [];
+    return entry;
+  }
+
+  function toggleDone(btn) {
+    const row = btn.closest(".setrow");
+    if (!row || !working) return;
+    const exId = row.dataset.ex, i = Number(row.dataset.i);
+    const entry = entryFor(exId);
+    while (entry.sets.length <= i) entry.sets.push({});
+    const nowDone = !entry.sets[i].done;
+    entry.sets[i].done = nowDone;
+    row.classList.toggle("is-done", nowDone);
+    btn.setAttribute("aria-pressed", String(nowDone));
+    markDirty();
+    if (!nowDone) return;
+    const s = SESSIONS[state.view];
+    const idx = s.exercises.findIndex((x) => x.id === exId);
+    const ex = s.exercises[idx];
+    if (ex.rest > 0) {
+      const lastSet = i >= setsFor(ex, weekFor(state.date)) - 1;
+      const nextEx = s.exercises[idx + 1];
+      const label = lastSet ? (nextEx ? "then " + nextEx.name : "last exercise done") : "then set " + (i + 2);
+      startTimer(ex.rest, label);
+    } else {
+      const b = s.exercises[idx + 1];
+      toast("Now " + b.no + ": " + b.name);
+    }
+  }
+
+  // ---------- Copy ----------
+  function logText() {
+    const s = SESSIONS[state.view];
+    const lines = [s.name + " · " + fmtDateLong(state.date) + " · Week " + weekFor(state.date)];
+    s.exercises.forEach((ex) => {
+      const e = working.body.exercises[ex.id];
+      const sets = e && e.sets ? e.sets.filter(hasData) : [];
+      lines.push(ex.no + ". " + ex.name + ": " + (sets.length ? fmtSets(ex, sets) : "not logged"));
+    });
+    if (s.finisher) lines.push("Finisher: " + (working.body.finisher ? "done" : "not done"));
+    if (working.body.notes) lines.push("Notes: " + working.body.notes);
+    return lines.join("\n");
+  }
+  function copyLog() {
+    if (!working) return;
+    const text = logText();
+    const fb = () => {
+      const box = $("copyfallback");
+      box.innerHTML = '<label class="label" for="copytext">Select all and copy</label><textarea class="copybox" id="copytext" readonly></textarea>';
+      const ta = $("copytext"); ta.value = text; ta.focus(); ta.select();
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => toast("Copied. Paste it into your chat with Claude."), fb);
+      } else fb();
+    } catch (e) { fb(); }
+  }
+
+  // ---------- Wake lock ----------
+  let wakeLock = null, wantWake = false;
+  async function toggleWake() {
+    wantWake = !wantWake;
+    if (wantWake) {
+      try { wakeLock = await navigator.wakeLock.request("screen"); }
+      catch (e) { wantWake = false; toast("This browser won't keep the screen on here."); }
+    } else {
+      try { if (wakeLock) await wakeLock.release(); } catch (e) { /* ignore */ }
+      wakeLock = null;
+    }
+    const b = $("wakebtn");
+    if (b) { b.setAttribute("aria-pressed", String(wantWake)); b.textContent = wantWake ? "Screen stays on" : "Keep screen on"; }
+  }
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "hidden") { syncNow(true); return; }
+    if (wantWake) { try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) { /* ignore */ } }
+  });
+  window.addEventListener("pagehide", () => { syncNow(true); });
+
+  // ---------- Rest timer ----------
+  let tEnd = 0, tTotal = 0, tInt = null, audio = null;
+  const timerEl = $("timer");
+  function startTimer(sec, label) {
+    try { if (!audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } if (audio && audio.state === "suspended") audio.resume(); } catch (e) { audio = null; }
+    tTotal = sec; tEnd = Date.now() + sec * 1000;
+    $("tlabel").textContent = "Rest · " + label;
+    timerEl.hidden = false; timerEl.classList.remove("is-over");
+    document.body.classList.add("timer-on");
+    clearInterval(tInt); tInt = setInterval(tick, 250); tick();
+  }
+  function tick() {
+    const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
+    $("ttime").textContent = fmtClock(left);
+    $("tfill").style.transform = "scaleX(" + (tTotal ? left / tTotal : 0) + ")";
+    if (left <= 0) {
+      clearInterval(tInt); tInt = null;
+      timerEl.classList.add("is-over");
+      $("tlabel").textContent = "Rest over · go";
+      buzz();
+    }
+  }
+  function stopTimer() {
+    clearInterval(tInt); tInt = null;
+    timerEl.hidden = true;
+    document.body.classList.remove("timer-on");
+  }
+  function buzz() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ }
+    try {
+      if (!audio) return;
+      [0, 0.25].forEach((t) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = 880; o.type = "sine";
+        g.gain.setValueAtTime(0.0001, audio.currentTime + t);
+        g.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + t + 0.18);
+        o.connect(g); g.connect(audio.destination);
+        o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
+      });
+    } catch (e) { /* ignore */ }
+  }
+  $("tplus").addEventListener("click", () => {
+    if (!tInt) { tEnd = Date.now(); tTotal = 0; timerEl.classList.remove("is-over"); tInt = setInterval(tick, 250); }
+    tEnd += 15000; tTotal += 15; tick();
+  });
+  $("tskip").addEventListener("click", stopTimer);
+
+  let toastT = null;
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg; el.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  // ---------- Boot ----------
+  const cachedPlan = lsGet("gym:plan");
+  if (cachedPlan && cachedPlan.sessions) applyPlan(cachedPlan);
+  state.view = defaultView();
+  loadWorking();
+  render();
+  if (gh) pullOnOpen();
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => { /* offline support unavailable */ }); });
+  }
+})();
+</script>
+</body>
+</html>
