@@ -926,6 +926,7 @@ select.field-plain { appearance: auto; }
       '<textarea id="notes" placeholder="Energy, anything that felt wrong, pain, a weight that was too easy…"></textarea></section>';
 
     h += '<div class="actions"><button type="button" class="btn primary" id="copylog">Copy log for Claude</button>' +
+      '<button type="button" class="btn" id="soundbtn" aria-pressed="' + soundOn + '">' + soundLabel() + "</button>" +
       ("wakeLock" in navigator ? '<button type="button" class="btn" id="wakebtn" aria-pressed="' + wantWake + '">' + (wantWake ? "Screen stays on" : "Keep screen on") + "</button>" : "") +
       "</div>";
     h += '<div id="copyfallback"></div>';
@@ -1368,6 +1369,7 @@ select.field-plain { appearance: auto; }
     const dc = e.target.closest("#gh-disconnect");
     if (dc) { disconnect(dc); return; }
     if (e.target.closest("#wakebtn")) { toggleWake(); return; }
+    if (e.target.closest("#soundbtn")) { toggleSound(); return; }
   });
 
   main.addEventListener("input", (e) => {
@@ -1495,15 +1497,47 @@ select.field-plain { appearance: auto; }
   window.addEventListener("pagehide", () => { syncNow(true); });
 
   // ---------- Rest timer ----------
-  let tEnd = 0, tTotal = 0, tInt = null, audio = null;
+  let tEnd = 0, tTotal = 0, tInt = null, audio = null, chime = null, testChime = null;
+  let soundOn = lsGet("gym:sound") !== false;
   const timerEl = $("timer");
+  function audioReady() {
+    try {
+      if (!audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); }
+      if (audio && audio.state !== "running") { const p = audio.resume(); if (p && p.catch) p.catch(() => { /* needs a tap first */ }); }
+    } catch (e) { audio = null; }
+    return audio;
+  }
+  // End-of-rest sound: three rising beeps, played twice. It is scheduled on the audio clock when the
+  // rest starts, so it plays on time even when the screen is off and the page's own timers slow down.
+  // It plays over music in earphones without pausing it.
+  function playChime(delaySec) {
+    if (!soundOn || !audioReady()) return null;
+    try {
+      const out = audio.createGain();
+      out.gain.value = 0.5; out.connect(audio.destination);
+      const t0 = audio.currentTime + Math.max(0, delaySec);
+      [0, 2.5].forEach((round) => [[0, 880], [0.28, 1175], [0.56, 1568]].forEach(([d, freq]) => {
+        const t = t0 + round + d, o = audio.createOscillator(), g = audio.createGain();
+        o.type = "triangle"; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(1, t + 0.015);
+        g.gain.setValueAtTime(1, t + 0.17);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.26);
+      }));
+      return out;
+    } catch (e) { return null; }
+  }
+  function silence(node) { if (node) { try { node.disconnect(); } catch (e) { /* ignore */ } } return null; }
+  function scheduleChime() { chime = silence(chime); chime = playChime((tEnd - Date.now()) / 1000); }
   function startTimer(sec, label) {
-    try { if (!audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } if (audio && audio.state === "suspended") audio.resume(); } catch (e) { audio = null; }
+    audioReady();
     tTotal = sec; tEnd = Date.now() + sec * 1000;
     $("tlabel").textContent = "Rest · " + label;
     timerEl.hidden = false; timerEl.classList.remove("is-over");
     document.body.classList.add("timer-on");
     clearInterval(tInt); tInt = setInterval(tick, 250); tick();
+    scheduleChime();
   }
   function tick() {
     const left = Math.max(0, Math.ceil((tEnd - Date.now()) / 1000));
@@ -1513,32 +1547,37 @@ select.field-plain { appearance: auto; }
       clearInterval(tInt); tInt = null;
       timerEl.classList.add("is-over");
       $("tlabel").textContent = "Rest over · go";
+      // The audio clock was paused (e.g. the phone suspended sound): the scheduled chime is late, so play it now.
+      if (audio && audio.state !== "running") { chime = silence(chime); chime = playChime(0); }
       buzz();
     }
   }
   function stopTimer() {
     clearInterval(tInt); tInt = null;
+    chime = silence(chime);
     timerEl.hidden = true;
     document.body.classList.remove("timer-on");
   }
   function buzz() {
-    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) { /* ignore */ }
-    try {
-      if (!audio) return;
-      [0, 0.25].forEach((t) => {
-        const o = audio.createOscillator(), g = audio.createGain();
-        o.frequency.value = 880; o.type = "sine";
-        g.gain.setValueAtTime(0.0001, audio.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.12, audio.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + t + 0.18);
-        o.connect(g); g.connect(audio.destination);
-        o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
-      });
-    } catch (e) { /* ignore */ }
+    try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) { /* ignore */ }
+  }
+  function soundLabel() { return soundOn ? "Rest sound on" : "Rest sound off"; }
+  function toggleSound() {
+    soundOn = !soundOn; lsSet("gym:sound", soundOn);
+    const b = $("soundbtn");
+    if (b) { b.setAttribute("aria-pressed", String(soundOn)); b.textContent = soundLabel(); }
+    testChime = silence(testChime);
+    if (soundOn) {
+      testChime = playChime(0);
+      if (tInt) scheduleChime();
+      toast("That's the end-of-rest sound. Set your volume now.");
+    } else chime = silence(chime);
   }
   $("tplus").addEventListener("click", () => {
+    audioReady();
     if (!tInt) { tEnd = Date.now(); tTotal = 0; timerEl.classList.remove("is-over"); tInt = setInterval(tick, 250); }
     tEnd += 15000; tTotal += 15; tick();
+    scheduleChime();
   });
   $("tskip").addEventListener("click", stopTimer);
 
